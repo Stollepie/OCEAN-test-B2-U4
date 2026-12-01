@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OCEAN · The Big Five</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#182e42;--sea:#12685d;--line:#c9dcd6;--muted:#425d68}
+body{margin:0;background:radial-gradient(ellipse at top right,#d7f1e6,transparent 65%),#f3f8f7;color:var(--ink);font:1rem/1.55 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:32px 18px 56px}
+header{margin-bottom:24px}
+h1{font:normal clamp(2.6rem,9vw,5rem)/1 Georgia,serif;letter-spacing:-.045em;margin:0}
+header p{margin:.5rem 0 0;color:var(--muted)}
+section{background:#fff;border:1px solid var(--line);border-radius:24px;padding:clamp(16px,4vw,32px);box-shadow:0 12px 36px #1239330c}
+h2{font:normal clamp(1.65rem,5vw,2.4rem)/1.15 Georgia,serif;margin:0}
+p{margin:.55rem 0 1rem}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.steps li{border-top:4px solid var(--line);padding-top:6px;color:var(--muted);font-size:.9rem}
+.steps .active,.steps .done{border-color:var(--sea);color:var(--sea)}
+.steps .active{font-weight:750}
+fieldset{border:0;border-top:1px solid var(--line);padding:12px 0 3px;margin:0 0 12px;min-width:0}
+legend{float:left;width:100%;font-weight:650;margin-bottom:8px}
+.choices{clear:both;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+label{position:relative;cursor:pointer}
+label input{position:absolute;opacity:0}
+label span{display:grid;place-content:center;text-align:center;padding:5px 2px;min-height:48px;border:1px solid var(--line);border-radius:10px;font-size:clamp(.68rem,2.3vw,.88rem);line-height:1.12;background:#f6faf8}
+label input:checked+span{background:var(--sea);color:white;border-color:var(--sea)}
+label input:focus-visible+span,button:focus-visible{outline:3px solid #8657ba;outline-offset:2px}
+.actions{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+button{font:inherit;font-weight:700;background:var(--sea);color:#fff;border:1px solid var(--sea);border-radius:10px;padding:9px 16px;cursor:pointer}
+button.secondary{background:white;color:var(--sea)}
+.error{color:#a3243e;margin:0}
+.score{border-top:1px solid var(--line);padding:12px 0}
+.score h3{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:1.03rem}
+.score p{margin:.25rem 0 .5rem;color:var(--muted)}
+meter{width:100%;height:14px;display:block}
+.discuss{background:#e9f5ee;border-radius:12px;padding:14px 16px;margin-top:16px}
+.discuss h3,.discuss p{margin:0 0 6px}
+.discuss p:last-child{margin:0}
+small{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>OCEAN</h1><p>A Big Five personality quiz · 15 statements · about 4 minutes</p></header>
+<section id="panel" aria-label="Personality quiz"></section>
+</main>
+<script>
+const traits = [
+  ['O','Openness','Curiosity about new ideas and experiences.'],
+  ['C','Conscientiousness','How much you plan, stay organised and follow through.'],
+  ['E','Extraversion','How much you seek out and enjoy social interaction.'],
+  ['A','Agreeableness','How much you consider others’ feelings and look for ways to cooperate.'],
+  ['N','Neuroticism','How strongly you tend to experience worry or stress.']
+];
+const rounds = [
+  ['Everyday habits', [
+    ['O','I enjoy trying activities that are completely new to me.'],
+    ['C','I make a plan before starting an important task.'],
+    ['E','I often start conversations with people I’ve just met.'],
+    ['A','When someone disagrees with me, I try to understand their point of view.'],
+    ['N','I sometimes keep thinking about a small mistake long after it happens.']
+  ]],
+  ['Working with others', [
+    ['C','I often leave important tasks until the last minute.',true],
+    ['A','When a group disagrees, I look for a solution everyone can accept.'],
+    ['E','After spending time with a group, I usually feel more energetic.'],
+    ['O','I like hearing ideas that challenge what I already believe.'],
+    ['N','I usually stay calm when plans change at short notice.',true]
+  ]],
+  ['Preferences and reactions', [
+    ['E','If I can choose, I prefer a quiet evening alone to a busy social event.',true],
+    ['N','Before an important event, I spend a lot of time worrying about what could go wrong.'],
+    ['A','In an argument, getting my way matters more to me than finding a compromise.',true],
+    ['O','When I have free time, I usually stick to familiar activities even when there’s a chance to try something new.',true],
+    ['C','I keep track of deadlines even when nobody reminds me.']
+  ]]
+];
+const labels = ['Strongly disagree','Disagree','Neutral','Agree','Strongly agree'];
+const panel = document.querySelector('#panel');
+let step = 0;
+let answers = Array(15).fill(null);
+
+function render(moveFocus = false) {
+  if (step === rounds.length) {
+    showResults();
+  } else {
+    const [title, items] = rounds[step];
+    panel.innerHTML = `
+      <ol class="steps" aria-label="Quiz progress">${rounds.map((_, i) =>
+        `<li class="${i < step ? 'done' : i === step ? 'active' : ''}" ${i === step ? 'aria-current="step"' : ''}>Step ${i+1} of 3</li>`).join('')}</ol>
+      <h2 tabindex="-1">${title}</h2>
+      <p>Choose how much you agree with each statement. Think about how you usually act or feel.</p>
+      <form>${items.map(([, statement], i) => {
+        const index = step * 5 + i;
+        return `<fieldset><legend>${index+1}. ${statement}</legend><div class="choices">${labels.map((label, j) =>
+          `<label><input type="radio" name="q${index}" value="${j+1}" ${answers[index] === j+1 ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>`;
+      }).join('')}
+      <p class="error" role="alert"></p>
+      <div class="actions">${step ? '<button type="button" class="secondary" id="back">Back</button>' : '<span></span>'}
+      <button type="submit">${step === 2 ? 'See my results' : 'Next step'}</button></div></form>`;
+    const form = panel.querySelector('form');
+    form.addEventListener('change', ({target}) => {
+      answers[Number(target.name.slice(1))] = Number(target.value);
+      panel.querySelector('.error').textContent = '';
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const missing = items.findIndex((_, i) => answers[step * 5 + i] === null);
+      if (missing >= 0) {
+        const index = step * 5 + missing;
+        panel.querySelector('.error').textContent = 'Please answer statement ' + (index + 1) + '.';
+        form.elements['q' + index][0].focus();
+        return;
+      }
+      step++;
+      render(true);
+    });
+    panel.querySelector('#back')?.addEventListener('click', goBack);
+  }
+  if (moveFocus) panel.querySelector('h2').focus();
+}
+
+function goBack() {
+  step--;
+  render(true);
+}
+
+function showResults() {
+  const totals = Object.fromEntries(traits.map(([key]) => [key, 0]));
+  rounds.flatMap(([, items]) => items).forEach(([key, , reverse], i) => {
+    totals[key] += reverse ? 6 - answers[i] : answers[i];
+  });
+  panel.innerHTML = `
+    <h2 tabindex="-1">Your Big Five results</h2>
+    <p>Each score is the average of three answers. A higher score means you described yourself as having more of that trait.</p>
+    ${traits.map(([key, name, description]) => {
+      const score = (totals[key] / 3).toFixed(1);
+      return `<div class="score"><h3><span>${key} · ${name}</span><span>${score} / 5</span></h3>
+      <p>${description}</p><meter min="1" max="5" value="${score}" aria-label="${name}">${score} out of 5</meter></div>`;
+    }).join('')}
+    <p><small>A classroom activity for reflection and discussion. Your answers stay on this page.</small></p>
+    <aside class="discuss"><h3>Discuss with a partner</h3>
+    <p>Choose a statement you feel comfortable discussing. What real-life example explains your answer?</p>
+    <p>When might your answer change, for example at school, at home or with close friends?</p></aside>
+    <div class="actions"><button class="secondary" id="back">Back</button><button id="restart">Start again</button></div>`;
+  panel.querySelector('#back').addEventListener('click', goBack);
+  panel.querySelector('#restart').addEventListener('click', () => {
+    answers = Array(15).fill(null);
+    step = 0;
+    render(true);
+  });
+}
+render();
+</script>
+</body>
+</html>
